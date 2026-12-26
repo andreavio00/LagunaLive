@@ -708,9 +708,16 @@ async function loadCannaregioPalestra() {
   ];
 
   for (const candidate of candidates) {
+    let timeoutId;
+
     try {
+      const controller = new AbortController();
+      timeoutId = setTimeout(() => controller.abort(), 8000);
       const url = PALESTRA_WORKER_BASE_URL + "/" + candidate.id;
-      const response = await fetchWithTimeout(url, 8000);
+      const response = await fetch(url, {
+        headers: { Accept: "application/json" },
+        signal: controller.signal
+      });
 
       if (!response.ok) {
         throw new Error("HTTP " + response.status);
@@ -758,6 +765,8 @@ async function loadCannaregioPalestra() {
 
     } catch (err) {
       console.warn("Weather Underground " + candidate.name + ": fonte non utilizzabile; provo la successiva.", err);
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
