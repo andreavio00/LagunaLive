@@ -31,6 +31,7 @@ const GROUPS = [
     areaClass: "area-cannaregio",
     keys: [
       keyOf("wunderground", "IVENIC160"),
+      keyOf("wunderground", "IVENIC24"),
       keyOf("weathercloud", "2414314087"),
       keyOf("netatmo", "70:ee:50:3e:ee:22"),
       keyOf("netatmo", "70:ee:50:a4:41:c6")
@@ -84,6 +85,8 @@ const GROUPS = [
 const QUALITY_NOTES = {
   [keyOf("wunderground", "IVENIC160")]:
     "Stazione di Sant’Alvise, presso la palestra dell’ex Ospedale Umberto I: riferimento locale principale per Cannaregio nord-ovest.",
+  [keyOf("wunderground", "IVENIC24")]:
+    "Stazione allo Squero dei Muti, in prossimità dell’ex Cantiere Vio, lungo il Rio dei Muti e vicino al Ponte dei Muti; nell’area dello storico squero già Dal Mistro. Riferimento locale per Cannaregio.",
   [keyOf("netatmo", "70:ee:50:a4:41:c6")]:
     "Molto vicina a Santa Caterina e priva di pluviometro: utile soprattutto per confrontare temperatura e umidità a Cannaregio.",
   [keyOf("netatmo", "70:ee:50:c3:8f:28")]:
@@ -106,6 +109,7 @@ const QUALITY_NOTES = {
 // quindi non serve ripeterla su ogni scheda.
 const SHORT_NAMES = {
   [keyOf("wunderground", "IVENIC160")]: "S. Alvise",
+  [keyOf("wunderground", "IVENIC24")]: "Squero dei Muti",
   [keyOf("weathercloud", "2414314087")]: "F.te Nove",
   [keyOf("netatmo", "70:ee:50:3e:ee:22")]: "S. Caterina",
   [keyOf("netatmo", "70:ee:50:a4:41:c6")]: "Le Vele",
@@ -124,6 +128,15 @@ const SHORT_NAMES = {
   [keyOf("netatmo", "70:ee:50:b5:49:38")]: "Rododendri"
 };
 
+// La pagina assegna a IVENIC24 il ruolo principale nella rete amatoriale,
+// indipendentemente dal ruolo di supporto restituito dalla selezione del Worker.
+const STATION_OVERRIDES = {
+  [keyOf("wunderground", "IVENIC24")]: {
+    networkRole: "principale",
+    networkOrder: 0.6
+  }
+};
+
 const ROLE_LABELS = {
   principale: "Principale",
   supporto: "Supporto",
@@ -135,6 +148,7 @@ const ROLE_LABELS = {
 // e la pagina deve costruire temporaneamente una scheda senza valori.
 const PLACEHOLDER_METADATA = {
   [keyOf("wunderground", "IVENIC160")]: ["principale", 0.5],
+  [keyOf("wunderground", "IVENIC24")]: ["principale", 0.6],
   [keyOf("weathercloud", "2414314087")]: ["principale", 1],
   [keyOf("netatmo", "70:ee:50:3e:ee:22")]: ["supporto", 2],
   [keyOf("netatmo", "70:ee:50:a4:41:c6")]: ["supporto", 2.5],
@@ -280,12 +294,15 @@ function normalizeStation(station) {
   const source = String(station.source || "").toLowerCase();
   const windFactor = source === "weathercloud" ? 3.6 : 1;
   const ageMinutes = calculateAgeMinutes(station);
+  const key = keyOf(source, station.id);
+  const overrides = STATION_OVERRIDES[key] || {};
 
   return {
     ...station,
+    ...overrides,
     source,
-    key: keyOf(source, station.id),
-    networkOrder: numberOrNull(station.networkOrder) ?? 999,
+    key,
+    networkOrder: numberOrNull(overrides.networkOrder ?? station.networkOrder) ?? 999,
     ageMinutes,
     stale: Boolean(station.stale) || (ageMinutes !== null && ageMinutes > 90),
     temp: numberOrNull(station.temp),
