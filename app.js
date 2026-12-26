@@ -685,8 +685,6 @@ async function loadSanGiorgio() {
   };
 }
 
-// La Palestra Marsico viene letta dal worker gia' usato dalla pagina
-// delle stazioni amatoriali. Rimane separata dal caricamento principale:
 // Le due stazioni Weather Underground di Cannaregio vengono richieste
 // insieme. S. Alvise resta la fonte preferita; Squero dei Muti entra in
 // funzione soltanto se S. Alvise è assente, incompleta o non aggiornata.
