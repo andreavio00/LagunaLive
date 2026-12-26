@@ -1,4 +1,4 @@
-const CACHE_NAME = "lagunalive-shell-v4.9";
+const CACHE_NAME = "lagunalive-shell-v5.0";
 
 // Solo la "cornice" dell'app (HTML/CSS/JS/icone) viene messa in cache:
 // i dati meteo restano sempre presi dalla rete in tempo reale, cosi'
@@ -13,8 +13,8 @@ const CACHE_NAME = "lagunalive-shell-v4.9";
 const SHELL_FILES = [
   "./",
   "./index.html",
-  "./style.css?v=4.9",
-  "./app.js?v=4.9",
+  "./style.css?v=5.0",
+  "./app.js?v=5.0",
   "./manifest.json",
   "./stations.json",
   "./icons/icon-192.png",
