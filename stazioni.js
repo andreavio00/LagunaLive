@@ -31,6 +31,7 @@ const GROUPS = [
     areaClass: "area-cannaregio",
     keys: [
       keyOf("wunderground", "IVENIC160"),
+      keyOf("wunderground", "IVENIC24"),
       keyOf("weathercloud", "2414314087"),
       keyOf("netatmo", "70:ee:50:3e:ee:22"),
       keyOf("netatmo", "70:ee:50:a4:41:c6")
@@ -84,6 +85,8 @@ const GROUPS = [
 const QUALITY_NOTES = {
   [keyOf("wunderground", "IVENIC160")]:
     "Stazione di Sant’Alvise, presso la palestra dell’ex Ospedale Umberto I: riferimento locale principale per Cannaregio nord-ovest.",
+  [keyOf("wunderground", "IVENIC24")]:
+    "Stazione amatoriale dello Squero dei Muti: alternativa di Cannaregio quando S. Alvise non fornisce dati validi e recenti.",
   [keyOf("netatmo", "70:ee:50:a4:41:c6")]:
     "Molto vicina a Santa Caterina e priva di pluviometro: utile soprattutto per confrontare temperatura e umidità a Cannaregio.",
   [keyOf("netatmo", "70:ee:50:c3:8f:28")]:
@@ -106,6 +109,7 @@ const QUALITY_NOTES = {
 // quindi non serve ripeterla su ogni scheda.
 const SHORT_NAMES = {
   [keyOf("wunderground", "IVENIC160")]: "S. Alvise",
+  [keyOf("wunderground", "IVENIC24")]: "Squero dei Muti",
   [keyOf("weathercloud", "2414314087")]: "F.te Nove",
   [keyOf("netatmo", "70:ee:50:3e:ee:22")]: "S. Caterina",
   [keyOf("netatmo", "70:ee:50:a4:41:c6")]: "Le Vele",
@@ -135,6 +139,7 @@ const ROLE_LABELS = {
 // e la pagina deve costruire temporaneamente una scheda senza valori.
 const PLACEHOLDER_METADATA = {
   [keyOf("wunderground", "IVENIC160")]: ["principale", 0.5],
+  [keyOf("wunderground", "IVENIC24")]: ["supporto", 0.6],
   [keyOf("weathercloud", "2414314087")]: ["principale", 1],
   [keyOf("netatmo", "70:ee:50:3e:ee:22")]: ["supporto", 2],
   [keyOf("netatmo", "70:ee:50:a4:41:c6")]: ["supporto", 2.5],
