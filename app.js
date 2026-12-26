@@ -7,10 +7,12 @@ const APP_VERSION = "v4.9";
 const CAVANIS_URL =
   "https://www.meteonetwork.eu/it/weather-station/vnt375-stazione-meteorologica-di-osservatorio-cavanis-venezia";
 
-const PALESTRA_WORKER_URL =
-  "https://weathercloude-worker.andrea-vio.workers.dev/wunderground/selected";
+const PALESTRA_WORKER_BASE_URL =
+  "https://weathercloude-worker.andrea-vio.workers.dev/wunderground";
 const PALESTRA_SOURCE_URL =
   "https://www.wunderground.com/dashboard/pws/IVENIC160";
+const SQUERO_SOURCE_URL =
+  "https://www.wunderground.com/dashboard/pws/IVENIC24";
 
 const PALAZZO_CAVALLI_SOURCE_URL =
   "https://www.comune.venezia.it/sites/default/files/publicCPSM2/stazioni/temporeale/Palazzo_Cavalli.html";
@@ -689,51 +691,90 @@ async function loadSanGiorgio() {
 // funzionare e soltanto queste due righe mostrano "n.d.".
 async function loadCannaregioPalestra() {
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
-
-  try {
-
-    const response = await fetch(PALESTRA_WORKER_URL, {
-      headers: { Accept: "application/json" },
-      signal: controller.signal
-    });
-
-    if (!response.ok) {
-      throw new Error("HTTP " + response.status);
+  // Le stazioni vengono interrogate singolarmente, in ordine di priorita'.
+  // Un errore o un dato non valido su S. Alvise fa passare allo Squero
+  // dei Muti; nessun errore viene propagato al caricamento delle altre fonti.
+  const candidates = [
+    {
+      id: "IVENIC160",
+      name: "S. Alvise",
+      sourceUrl: PALESTRA_SOURCE_URL
+    },
+    {
+      id: "IVENIC24",
+      name: "Squero dei Muti",
+      sourceUrl: SQUERO_SOURCE_URL
     }
+  ];
 
-    const payload = await response.json();
-    const station = Array.isArray(payload)
-      ? payload.find(item => item.id === "IVENIC160")
-      : null;
+  for (const candidate of candidates) {
+    let timeoutId;
 
-    if (!station || station.error) {
-      throw new Error(station?.error || "Stazione non trovata");
+    try {
+      const controller = new AbortController();
+      timeoutId = setTimeout(() => controller.abort(), 8000);
+      const url = PALESTRA_WORKER_BASE_URL + "/" + candidate.id;
+      const response = await fetch(url, {
+        headers: { Accept: "application/json" },
+        signal: controller.signal
+      });
+
+      if (!response.ok) {
+        throw new Error("HTTP " + response.status);
+      }
+
+      const station = await response.json();
+
+      if (!station || station.id !== candidate.id || station.error) {
+        throw new Error(station?.error || "Risposta della stazione non valida");
+      }
+
+      if (station.stale) {
+        throw new Error("Dati non aggiornati");
+      }
+
+      const temperature = numberOrNull(station.temp);
+      const humidity = numberOrNull(station.humidity);
+
+      // Per le due righe della home servono entrambi i valori.
+      if (temperature === null || humidity === null) {
+        throw new Error("Temperatura o umidita' non disponibili");
+      }
+
+      return {
+        available: true,
+        stationId: candidate.id,
+        stationName: candidate.name,
+        sourceUrl: candidate.sourceUrl,
+        temperature,
+        humidity,
+        dewPoint: numberOrNull(station.dewPoint),
+        heatIndex: numberOrNull(station.heatIndex),
+        pressure: numberOrNull(station.pressure),
+        windSpeed: numberOrNull(station.windSpeed),
+        windGust: numberOrNull(station.windGust),
+        windDir: numberOrNull(station.windDir),
+        rainRate: numberOrNull(station.rainLive ?? station.rainRate),
+        rain60min: numberOrNull(station.rain60min),
+        rain24h: numberOrNull(station.rain24h ?? station.rain),
+        solarRadiation: numberOrNull(station.solarRad),
+        uvIndex: numberOrNull(station.uvIndex),
+        updatedAt: numberOrNull(station.updatedAt),
+        stale: false
+      };
+
+    } catch (err) {
+      console.warn("Weather Underground " + candidate.name + ": fonte non utilizzabile; provo la successiva.", err);
+    } finally {
+      clearTimeout(timeoutId);
     }
-
-    return {
-      available: true,
-      temperature: numberOrNull(station.temp),
-      humidity: numberOrNull(station.humidity),
-      dewPoint: numberOrNull(station.dewPoint),
-      heatIndex: numberOrNull(station.heatIndex),
-      pressure: numberOrNull(station.pressure),
-      windSpeed: numberOrNull(station.windSpeed),
-      windGust: numberOrNull(station.windGust),
-      windDir: numberOrNull(station.windDir),
-      rainRate: numberOrNull(station.rainLive ?? station.rainRate),
-      rain60min: numberOrNull(station.rain60min),
-      rain24h: numberOrNull(station.rain24h ?? station.rain),
-      solarRadiation: numberOrNull(station.solarRad),
-      uvIndex: numberOrNull(station.uvIndex),
-      updatedAt: numberOrNull(station.updatedAt),
-      stale: Boolean(station.stale)
-    };
-
-  } finally {
-    clearTimeout(timeout);
   }
+
+  return {
+    available: false,
+    stationName: null,
+    stale: false
+  };
 }
 
 // Cavanis viene richiesto prima attraverso il Worker e poi, se serve,
@@ -1457,24 +1498,26 @@ async function openCavanisModal() {
 async function openCannaregioPalestraModal() {
   const options = {
     theme: "temperature",
-    subtitle: "Weather Underground · S. Alvise"
+    subtitle: "Weather Underground · stazioni di Cannaregio"
   };
-  showModal("S. Alvise", "<p>Caricamento dati aggiornati...</p>", options);
+  showModal("Stazioni di Cannaregio", "<p>Caricamento dati aggiornati...</p>", options);
 
   try {
     const data = await loadCannaregioPalestra();
+    if (!data.available) throw new Error("Nessuna delle due stazioni fornisce dati validi e recenti.");
+
+    const stationName = data.stationName;
+    const sourceUrl = data.sourceUrl;
+    options.subtitle = "Weather Underground · " + stationName;
+
     const windText = Number.isFinite(data.windSpeed)
       ? data.windSpeed.toFixed(1) + " km/h" +
         (Number.isFinite(data.windDir) ? " · " + windDirection(data.windDir) : "")
       : null;
-    const staleWarning = data.stale
-      ? '<p class="stale-warning">⚠️ Il dato non risulta recente.</p>'
-      : "";
 
     showModal(
-      "S. Alvise",
-      staleWarning +
-        renderTemperaturePrimary(data.temperature, data.humidity) +
+      stationName,
+      renderTemperaturePrimary(data.temperature, data.humidity) +
         renderStationReadings([
           renderStationMetric("🌡️", "Punto di rugiada", Number.isFinite(data.dewPoint) ? data.dewPoint.toFixed(1) + " °C" : null),
           renderStationMetric("⏲️", "Pressione", Number.isFinite(data.pressure) ? data.pressure.toFixed(1) + " hPa" : null),
@@ -1486,15 +1529,17 @@ async function openCannaregioPalestraModal() {
           renderStationMetric("🔆", "Indice UV", Number.isFinite(data.uvIndex) ? data.uvIndex.toFixed(1) : null)
         ]) +
         renderUpdatedDetail(data.updatedAt ? new Date(data.updatedAt).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" }) : null) +
-        renderSourceLink(PALESTRA_SOURCE_URL, "Apri la pagina della stazione ↗"),
+        renderSourceLink(sourceUrl, "Apri la pagina della stazione ↗"),
       options
     );
   } catch (err) {
     console.error(err);
     showModal(
-      "S. Alvise",
+      "Stazioni di Cannaregio",
       "<p>Dati temporaneamente non disponibili.</p>" +
-        renderSourceLink(PALESTRA_SOURCE_URL, "Apri la pagina della stazione ↗"),
+        renderSourceLink(PALESTRA_SOURCE_URL, "Apri S. Alvise ↗") +
+        " " +
+        renderSourceLink(SQUERO_SOURCE_URL, "Apri Squero dei Muti ↗"),
       options
     );
   }
@@ -1970,25 +2015,19 @@ function updateCannaregioPalestraUI(palestra) {
     ? formatEpochTime(palestra.updatedAt)
     : null;
   const timeText = time ? " (" + time + ")" : "";
-  const staleText = palestra.stale
-    ? ' <span class="stale-warning">⚠️ dati non aggiornati</span>'
-    : "";
+  const stationLabel = palestra.stationName || "S. Alvise / Squero dei Muti";
 
   document.getElementById("subPalestra").innerHTML =
-    palestra.available && palestra.temperature != null
-      ? "S. Alvise: " + palestra.temperature.toFixed(1) +
-        " °C" + timeText + staleText
-      : "S. Alvise: n.d.";
+    palestra.available
+      ? stationLabel + ": " + palestra.temperature.toFixed(1) +
+        " °C" + timeText
+      : "S. Alvise / Squero dei Muti: n.d.";
 
   document.getElementById("humidityPalestra").innerHTML =
-    palestra.available && palestra.humidity != null
-      ? "S. Alvise: " + palestra.humidity.toFixed(0) +
-        " %" + timeText +
-        (palestra.temperature != null
-          ? ``
-          : "") +
-        staleText
-      : "S. Alvise: n.d.";
+    palestra.available
+      ? stationLabel + ": " + palestra.humidity.toFixed(0) +
+        " %" + timeText
+      : "S. Alvise / Squero dei Muti: n.d.";
 }
 
 async function loadAll() {
